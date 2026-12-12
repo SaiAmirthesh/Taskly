@@ -1,11 +1,11 @@
 # Taskly
 
-Full-stack project management and Kanban platform built with a **Go + Gin + PostgreSQL** backend and a **Next.js + Tailwind CSS** frontend, featuring **HttpOnly `SameSite=Lax` JWT cookie** authentication and user-scoped Kanban workflows.
+Full-stack project management and Kanban platform built with a **Go + Gin + PostgreSQL** backend and a **Next.js + Tailwind CSS** frontend , user-scoped Kanban workflows.
 
 ## Features
 
 - **Landing Page (`/`):** Dark charcoal & neon lime-green showcase with workspace preview, team roles, workflow categories, and testimonials.
-- **Authentication (`/login`, `/register`):** Split-screen auth pages backed by `bcrypt` password hashing and `HttpOnly`, `SameSite=Lax` JWT cookies (`taskly_token`) to protect tokens from XSS.
+- **Authentication (`/login`, `/register`):** Split-screen auth pages backed by `bcrypt` password hashing.
 - **Kanban Dashboard (`/dashboard`):**
   - Four status columns (`To Do`, `In Progress`, `In Review`, `Completed`) with live completion tracking.
   - Drag-and-drop card transitions (`PATCH /api/v1/tasks/:id`) with optimistic updates.
@@ -134,7 +134,7 @@ make fe-check      # Run typecheck, lint, and Vitest tests
 ## API Endpoints
 
 - `GET /health` — Backend health check
-- `POST /api/v1/auth/register` — Register user & set `taskly_token` cookie (`HttpOnly`, `SameSite=Lax`)
+- `POST /api/v1/auth/register` — Register user & set `taskly_token` cookie
 - `POST /api/v1/auth/login` — Authenticate user & set `taskly_token` cookie
 - `POST /api/v1/auth/logout` — Clear `taskly_token` cookie
 - `GET /api/v1/auth/me` — Get authenticated user profile
