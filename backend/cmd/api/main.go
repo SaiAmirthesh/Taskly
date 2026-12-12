@@ -26,7 +26,7 @@ func main() {
 	authHandler := auth.NewHandler(authService)
 
 	taskRepo := task.NewRepository(queries)
-	taskService := task.NewSerice(taskRepo)
+	taskService := task.NewService(taskRepo)
 	taskHandler := task.NewHandler(taskService)
 	router := server.NewRouter(taskHandler, authHandler, cfg.JWTSecret)
 

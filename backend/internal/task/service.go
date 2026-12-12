@@ -19,7 +19,7 @@ type service struct {
 	repo Repository
 }
 
-func NewSerice(repo Repository) Service {
+func NewService(repo Repository) Service {
 	return &service{repo: repo}
 }
 
@@ -38,6 +38,12 @@ func (s *service) GetTask(ctx context.Context, userID, id uuid.UUID) (Task, erro
 }
 
 func (s *service) ListTasks(ctx context.Context, userID uuid.UUID, filter ListTasksFilter) ([]Task, error) {
+	if filter.Page < 1 {
+		filter.Page = 1
+	}
+	if filter.Limit < 1 {
+		filter.Limit = 20
+	}
 	return s.repo.List(ctx, userID, filter)
 }
 
