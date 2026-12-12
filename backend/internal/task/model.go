@@ -25,6 +25,7 @@ const (
 
 type Task struct {
 	ID          uuid.UUID  `json:"id"`
+	UserID      uuid.UUID  `json:"user_id"`
 	Title       string     `json:"title"`
 	Description string     `json:"description"`
 	Status      Status     `json:"status"`

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"net/http"
 
+	"Taskly/internal/middleware"
+
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
@@ -16,14 +18,37 @@ func NewHandler(service Service) *Handler {
 	return &Handler{service: service}
 }
 
+func extractUserID(c *gin.Context) (uuid.UUID, bool) {
+	id, ok := middleware.GetUserId(c)
+	if !ok || id == uuid.Nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+func parseTaskID(c *gin.Context) (uuid.UUID, bool) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid task UUID"})
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
 func (h *Handler) Create(c *gin.Context) {
+	userID, ok := extractUserID(c)
+	if !ok {
+		return
+	}
+
 	var req CreateTaskRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
-	created, err := h.service.CreateTask(c.Request.Context(), req)
+	created, err := h.service.CreateTask(c.Request.Context(), userID, req)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create task"})
 		return
@@ -33,13 +58,18 @@ func (h *Handler) Create(c *gin.Context) {
 }
 
 func (h *Handler) GetAll(c *gin.Context) {
+	userID, ok := extractUserID(c)
+	if !ok {
+		return
+	}
+
 	var filter ListTasksFilter
 	if err := c.ShouldBindQuery(&filter); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
-	tasks, err := h.service.ListTasks(c.Request.Context(), filter)
+	tasks, err := h.service.ListTasks(c.Request.Context(), userID, filter)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch tasks"})
 		return
@@ -49,13 +79,17 @@ func (h *Handler) GetAll(c *gin.Context) {
 }
 
 func (h *Handler) GetByID(c *gin.Context) {
-	id, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid task UUID"})
+	userID, ok := extractUserID(c)
+	if !ok {
 		return
 	}
 
-	t, err := h.service.GetTask(c.Request.Context(), id)
+	id, ok := parseTaskID(c)
+	if !ok {
+		return
+	}
+
+	t, err := h.service.GetTask(c.Request.Context(), userID, id)
 	if err != nil {
 		if errors.Is(err, ErrTaskNotFound) {
 			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
@@ -69,9 +103,13 @@ func (h *Handler) GetByID(c *gin.Context) {
 }
 
 func (h *Handler) Update(c *gin.Context) {
-	id, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid task UUID"})
+	userID, ok := extractUserID(c)
+	if !ok {
+		return
+	}
+
+	id, ok := parseTaskID(c)
+	if !ok {
 		return
 	}
 
@@ -81,7 +119,7 @@ func (h *Handler) Update(c *gin.Context) {
 		return
 	}
 
-	updated, err := h.service.UpdateTask(c.Request.Context(), id, req)
+	updated, err := h.service.UpdateTask(c.Request.Context(), userID, id, req)
 	if err != nil {
 		if errors.Is(err, ErrTaskNotFound) {
 			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
@@ -95,9 +133,13 @@ func (h *Handler) Update(c *gin.Context) {
 }
 
 func (h *Handler) UpdateStatus(c *gin.Context) {
-	id, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid task UUID"})
+	userID, ok := extractUserID(c)
+	if !ok {
+		return
+	}
+
+	id, ok := parseTaskID(c)
+	if !ok {
 		return
 	}
 
@@ -107,7 +149,7 @@ func (h *Handler) UpdateStatus(c *gin.Context) {
 		return
 	}
 
-	updated, err := h.service.UpdateTaskStatus(c.Request.Context(), id, req.Status)
+	updated, err := h.service.UpdateTaskStatus(c.Request.Context(), userID, id, req.Status)
 	if err != nil {
 		if errors.Is(err, ErrTaskNotFound) {
 			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
@@ -121,13 +163,17 @@ func (h *Handler) UpdateStatus(c *gin.Context) {
 }
 
 func (h *Handler) Delete(c *gin.Context) {
-	id, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid task UUID"})
+	userID, ok := extractUserID(c)
+	if !ok {
 		return
 	}
 
-	if err := h.service.DeleteTask(c.Request.Context(), id); err != nil {
+	id, ok := parseTaskID(c)
+	if !ok {
+		return
+	}
+
+	if err := h.service.DeleteTask(c.Request.Context(), userID, id); err != nil {
 		if errors.Is(err, ErrTaskNotFound) {
 			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 			return

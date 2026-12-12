@@ -2,8 +2,9 @@ package task
 
 import "github.com/gin-gonic/gin"
 
-func RegisterRoutes(rg *gin.RouterGroup, h *Handler) {
+func RegisterRoutes(rg *gin.RouterGroup, h *Handler, authMiddleware gin.HandlerFunc) {
 	tasks := rg.Group("/tasks")
+	tasks.Use(authMiddleware)
 	{
 		tasks.POST("", h.Create)
 		tasks.GET("", h.GetAll)

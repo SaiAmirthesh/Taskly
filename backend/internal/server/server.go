@@ -1,19 +1,26 @@
 package server
 
 import (
-	"Taskly/internal/task"
 	"net/http"
 
+	"Taskly/internal/auth"
+	"Taskly/internal/middleware"
+	"Taskly/internal/task"
 	"github.com/gin-gonic/gin"
 )
 
-func NewRouter(taskHandler *task.Handler) *gin.Engine {
+func NewRouter(taskHandler *task.Handler, authHandler *auth.Handler, jwtSecret string) *gin.Engine {
 	r := gin.Default()
+
 	r.GET("/health", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{"status": "OK"})
+		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
 
+	authMiddleware := middleware.AuthRequired(jwtSecret)
+
 	v1 := r.Group("/api/v1")
-	task.RegisterRoutes(v1, taskHandler)
+	auth.RegisterRoutes(v1, authHandler, authMiddleware)
+	task.RegisterRoutes(v1, taskHandler, authMiddleware)
+
 	return r
 }

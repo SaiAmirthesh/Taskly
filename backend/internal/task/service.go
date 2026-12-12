@@ -7,12 +7,12 @@ import (
 )
 
 type Service interface {
-	CreateTask(ctx context.Context, req CreateTaskRequest) (Task, error)
-	GetTask(ctx context.Context, id uuid.UUID) (Task, error)
-	ListTasks(ctx context.Context, filter ListTasksFilter) ([]Task, error)
-	UpdateTask(ctx context.Context, id uuid.UUID, req UpdateTaskRequest) (Task, error)
-	UpdateTaskStatus(ctx context.Context, id uuid.UUID, status Status) (Task, error)
-	DeleteTask(ctx context.Context, id uuid.UUID) error
+	CreateTask(ctx context.Context, userID uuid.UUID, req CreateTaskRequest) (Task, error)
+	GetTask(ctx context.Context, userID, id uuid.UUID) (Task, error)
+	ListTasks(ctx context.Context, userID uuid.UUID, filter ListTasksFilter) ([]Task, error)
+	UpdateTask(ctx context.Context, userID, id uuid.UUID, req UpdateTaskRequest) (Task, error)
+	UpdateTaskStatus(ctx context.Context, userID, id uuid.UUID, status Status) (Task, error)
+	DeleteTask(ctx context.Context, userID, id uuid.UUID) error
 }
 
 type service struct {
@@ -23,32 +23,32 @@ func NewSerice(repo Repository) Service {
 	return &service{repo: repo}
 }
 
-func (s *service) CreateTask(ctx context.Context, req CreateTaskRequest) (Task, error) {
+func (s *service) CreateTask(ctx context.Context, userID uuid.UUID, req CreateTaskRequest) (Task, error) {
 	if req.Status == "" {
 		req.Status = StatusTodo
 	}
 	if req.Priority == "" {
 		req.Priority = PriorityMedium
 	}
-	return s.repo.Create(ctx, req)
+	return s.repo.Create(ctx, userID, req)
 }
 
-func (s *service) GetTask(ctx context.Context, id uuid.UUID) (Task, error) {
-	return s.repo.GetByID(ctx, id)
+func (s *service) GetTask(ctx context.Context, userID, id uuid.UUID) (Task, error) {
+	return s.repo.GetByID(ctx, userID, id)
 }
 
-func (s *service) ListTasks(ctx context.Context, filter ListTasksFilter) ([]Task, error) {
-	return s.repo.List(ctx, filter)
+func (s *service) ListTasks(ctx context.Context, userID uuid.UUID, filter ListTasksFilter) ([]Task, error) {
+	return s.repo.List(ctx, userID, filter)
 }
 
-func (s *service) UpdateTask(ctx context.Context, id uuid.UUID, req UpdateTaskRequest) (Task, error) {
-	return s.repo.Update(ctx, id, req)
+func (s *service) UpdateTask(ctx context.Context, userID, id uuid.UUID, req UpdateTaskRequest) (Task, error) {
+	return s.repo.Update(ctx, userID, id, req)
 }
 
-func (s *service) UpdateTaskStatus(ctx context.Context, id uuid.UUID, status Status) (Task, error) {
-	return s.repo.UpdateStatus(ctx, id, status)
+func (s *service) UpdateTaskStatus(ctx context.Context, userID, id uuid.UUID, status Status) (Task, error) {
+	return s.repo.UpdateStatus(ctx, userID, id, status)
 }
 
-func (s *service) DeleteTask(ctx context.Context, id uuid.UUID) error {
-	return s.repo.Delete(ctx, id)
+func (s *service) DeleteTask(ctx context.Context, userID, id uuid.UUID) error {
+	return s.repo.Delete(ctx, userID, id)
 }

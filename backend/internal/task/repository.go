@@ -15,12 +15,12 @@ import (
 var ErrTaskNotFound = errors.New("task not found")
 
 type Repository interface {
-	Create(ctx context.Context, req CreateTaskRequest) (Task, error)
-	GetByID(ctx context.Context, id uuid.UUID) (Task, error)
-	List(ctx context.Context, f ListTasksFilter) ([]Task, error)
-	Update(ctx context.Context, id uuid.UUID, req UpdateTaskRequest) (Task, error)
-	UpdateStatus(ctx context.Context, id uuid.UUID, status Status) (Task, error)
-	Delete(ctx context.Context, id uuid.UUID) error
+	Create(ctx context.Context, userID uuid.UUID, req CreateTaskRequest) (Task, error)
+	GetByID(ctx context.Context, userID, id uuid.UUID) (Task, error)
+	List(ctx context.Context, userID uuid.UUID, f ListTasksFilter) ([]Task, error)
+	Update(ctx context.Context, userID, id uuid.UUID, req UpdateTaskRequest) (Task, error)
+	UpdateStatus(ctx context.Context, userID, id uuid.UUID, status Status) (Task, error)
+	Delete(ctx context.Context, userID, id uuid.UUID) error
 }
 
 type postgresRepository struct {
@@ -31,7 +31,7 @@ func NewRepository(queries *db.Queries) Repository {
 	return &postgresRepository{queries: queries}
 }
 
-func (r *postgresRepository) Create(ctx context.Context, req CreateTaskRequest) (Task, error) {
+func (r *postgresRepository) Create(ctx context.Context, userID uuid.UUID, req CreateTaskRequest) (Task, error) {
 	status := req.Status
 	if status == "" {
 		status = StatusTodo
@@ -42,6 +42,7 @@ func (r *postgresRepository) Create(ctx context.Context, req CreateTaskRequest) 
 	}
 
 	row, err := r.queries.CreateTask(ctx, db.CreateTaskParams{
+		UserID:      userID,
 		Title:       req.Title,
 		Description: req.Description,
 		Status:      string(status),
@@ -54,8 +55,11 @@ func (r *postgresRepository) Create(ctx context.Context, req CreateTaskRequest) 
 	return mapDBTask(row), nil
 }
 
-func (r *postgresRepository) GetByID(ctx context.Context, id uuid.UUID) (Task, error) {
-	row, err := r.queries.GetTaskById(ctx, id)
+func (r *postgresRepository) GetByID(ctx context.Context, userID, id uuid.UUID) (Task, error) {
+	row, err := r.queries.GetTaskById(ctx, db.GetTaskByIdParams{
+		ID:     id,
+		UserID: userID,
+	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Task{}, ErrTaskNotFound
@@ -65,7 +69,7 @@ func (r *postgresRepository) GetByID(ctx context.Context, id uuid.UUID) (Task, e
 	return mapDBTask(row), nil
 }
 
-func (r *postgresRepository) List(ctx context.Context, f ListTasksFilter) ([]Task, error) {
+func (r *postgresRepository) List(ctx context.Context, userID uuid.UUID, f ListTasksFilter) ([]Task, error) {
 	if f.Page < 1 {
 		f.Page = 1
 	}
@@ -74,10 +78,11 @@ func (r *postgresRepository) List(ctx context.Context, f ListTasksFilter) ([]Tas
 	}
 
 	rows, err := r.queries.ListTasks(ctx, db.ListTasksParams{
-		Column1: f.Status,
-		Column2: f.Priority,
-		Column3: f.Search,
-		Column4: f.SortBy,
+		UserID:  userID,
+		Column2: f.Status,
+		Column3: f.Priority,
+		Column4: f.Search,
+		Column5: f.SortBy,
 		Limit:   f.Limit,
 		Offset:  (f.Page - 1) * f.Limit,
 	})
@@ -91,9 +96,10 @@ func (r *postgresRepository) List(ctx context.Context, f ListTasksFilter) ([]Tas
 	return tasks, nil
 }
 
-func (r *postgresRepository) Update(ctx context.Context, id uuid.UUID, req UpdateTaskRequest) (Task, error) {
+func (r *postgresRepository) Update(ctx context.Context, userID, id uuid.UUID, req UpdateTaskRequest) (Task, error) {
 	row, err := r.queries.UpdateTasks(ctx, db.UpdateTasksParams{
 		ID:          id,
+		UserID:      userID,
 		Title:       req.Title,
 		Description: req.Description,
 		Status:      string(req.Status),
@@ -109,9 +115,10 @@ func (r *postgresRepository) Update(ctx context.Context, id uuid.UUID, req Updat
 	return mapDBTask(row), nil
 }
 
-func (r *postgresRepository) UpdateStatus(ctx context.Context, id uuid.UUID, status Status) (Task, error) {
+func (r *postgresRepository) UpdateStatus(ctx context.Context, userID, id uuid.UUID, status Status) (Task, error) {
 	row, err := r.queries.UpdateTasksStatus(ctx, db.UpdateTasksStatusParams{
 		ID:     id,
+		UserID: userID,
 		Status: string(status),
 	})
 	if err != nil {
@@ -123,12 +130,15 @@ func (r *postgresRepository) UpdateStatus(ctx context.Context, id uuid.UUID, sta
 	return mapDBTask(row), nil
 }
 
-func (r *postgresRepository) Delete(ctx context.Context, id uuid.UUID) error {
+func (r *postgresRepository) Delete(ctx context.Context, userID, id uuid.UUID) error {
 	// Verify existence first so DELETE returns 404 on unknown IDs
-	if _, err := r.GetByID(ctx, id); err != nil {
+	if _, err := r.GetByID(ctx, userID, id); err != nil {
 		return err
 	}
-	return r.queries.DeleteTasks(ctx, id)
+	return r.queries.DeleteTasks(ctx, db.DeleteTasksParams{
+		ID:     id,
+		UserID: userID,
+	})
 }
 
 func toPgTimestamptz(t *time.Time) pgtype.Timestamptz {
@@ -147,6 +157,7 @@ func mapDBTask(row db.Task) Task {
 
 	return Task{
 		ID:          row.ID,
+		UserID:      row.UserID,
 		Title:       row.Title,
 		Description: row.Description,
 		Status:      Status(row.Status),
