@@ -33,7 +33,7 @@ BINARY := bin/$(APP_NAME)$(BIN_EXT)
 
 .PHONY: help setup setup-all up dev-all check-all clean-all \
 	run dev build test test-race test-cover tidy fmt vet lint check clean \
-	fe-install fe-ci fe-dev fe-build fe-start fe-lint fe-typecheck fe-check fe-clean \
+	fe-install fe-ci fe-dev fe-build fe-start fe-lint fe-typecheck fe-test fe-check fe-clean \
 	sqlc sqlc-vet \
 	db-up db-down db-stop db-restart db-logs db-status db-shell db-reset db-studio \
 	migrate-create migrate-up migrate-down migrate-down-all migrate-version migrate-force
@@ -124,7 +124,11 @@ fe-typecheck: ## Run TypeScript type check on frontend
 	@command -v node >/dev/null 2>&1 || { echo "node not found. Install Node.js first."; exit 1; }
 	cd $(FRONTEND_DIR) && $(NPX) tsc --noEmit
 
-fe-check: fe-typecheck fe-lint ## Run frontend typecheck and lint
+fe-test: ## Run frontend unit tests (Vitest)
+	@command -v node >/dev/null 2>&1 || { echo "node not found. Install Node.js first."; exit 1; }
+	cd $(FRONTEND_DIR) && $(NPM) test
+
+fe-check: fe-typecheck fe-lint fe-test ## Run frontend typecheck, lint, and tests
 
 fe-clean: ## Remove Next.js build artifacts
 	rm -rf $(FRONTEND_DIR)/.next $(FRONTEND_DIR)/out
