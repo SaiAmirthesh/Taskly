@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:18.4-alpine
+    container_name: taskly-db
+    environment:
+      POSTGRES_USER: taskly
+      POSTGRES_PASSWORD: taskly_secret
+      POSTGRES_DB: taskly
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U taskly"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
