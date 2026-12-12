@@ -5,6 +5,7 @@ SHELL := /bin/sh
 
 # Project paths & configuration
 BACKEND_DIR    := backend
+FRONTEND_DIR   := frontend
 MIGRATIONS_DIR := $(BACKEND_DIR)/migrations
 COMPOSE_FILE   := docker-compose.yaml
 MAIN_PKG       := ./cmd/api
@@ -22,14 +23,17 @@ DATABASE_URL ?= postgres://taskly:taskly_secret@localhost:5432/taskly?sslmode=di
 ifeq ($(OS),Windows_NT)
 	BIN_EXT := .exe
 	NPX     := npx.cmd
+	NPM     := npm.cmd
 else
 	BIN_EXT :=
 	NPX     := npx
+	NPM     := npm
 endif
 BINARY := bin/$(APP_NAME)$(BIN_EXT)
 
-.PHONY: help setup up dev-all \
+.PHONY: help setup setup-all up dev-all check-all clean-all \
 	run dev build test test-race test-cover tidy fmt vet lint check clean \
+	fe-install fe-ci fe-dev fe-build fe-start fe-lint fe-typecheck fe-check fe-clean \
 	sqlc sqlc-vet \
 	db-up db-down db-stop db-restart db-logs db-status db-shell db-reset db-studio \
 	migrate-create migrate-up migrate-down migrate-down-all migrate-version migrate-force
@@ -41,9 +45,15 @@ help: ## Show available commands
 
 setup: tidy db-up migrate-up sqlc ## Initial setup: tidy deps, start DB, migrate, generate sqlc
 
+setup-all: setup fe-install ## Full setup: backend + DB + frontend dependencies
+
 up: db-up run ## Start database and run backend API
 
 dev-all: db-up dev ## Start database and run backend with hot reload (air)
+
+check-all: check fe-check ## Run all backend and frontend checks
+
+clean-all: clean fe-clean ## Clean all backend and frontend build artifacts
 
 ##@ Backend (Go)
 
@@ -83,6 +93,41 @@ check: fmt vet sqlc-vet test ## Run formatting, vet, sqlc check, and tests
 
 clean: ## Remove build artifacts and temporary files
 	rm -rf $(BACKEND_DIR)/bin $(BACKEND_DIR)/tmp $(BACKEND_DIR)/coverage.out $(BACKEND_DIR)/coverage.html
+
+##@ Frontend (Next.js)
+
+fe-install: ## Install frontend dependencies (npm install)
+	@command -v node >/dev/null 2>&1 || { echo "node not found. Install Node.js first."; exit 1; }
+	cd $(FRONTEND_DIR) && $(NPM) install
+
+fe-ci: ## Clean-install frontend dependencies from lockfile
+	@command -v node >/dev/null 2>&1 || { echo "node not found. Install Node.js first."; exit 1; }
+	cd $(FRONTEND_DIR) && $(NPM) ci
+
+fe-dev: ## Run Next.js frontend dev server
+	@command -v node >/dev/null 2>&1 || { echo "node not found. Install Node.js first."; exit 1; }
+	cd $(FRONTEND_DIR) && $(NPM) run dev
+
+fe-build: ## Build Next.js frontend for production
+	@command -v node >/dev/null 2>&1 || { echo "node not found. Install Node.js first."; exit 1; }
+	cd $(FRONTEND_DIR) && $(NPM) run build
+
+fe-start: ## Start Next.js production server
+	@command -v node >/dev/null 2>&1 || { echo "node not found. Install Node.js first."; exit 1; }
+	cd $(FRONTEND_DIR) && $(NPM) run start
+
+fe-lint: ## Run ESLint on frontend
+	@command -v node >/dev/null 2>&1 || { echo "node not found. Install Node.js first."; exit 1; }
+	cd $(FRONTEND_DIR) && $(NPM) run lint
+
+fe-typecheck: ## Run TypeScript type check on frontend
+	@command -v node >/dev/null 2>&1 || { echo "node not found. Install Node.js first."; exit 1; }
+	cd $(FRONTEND_DIR) && $(NPX) tsc --noEmit
+
+fe-check: fe-typecheck fe-lint ## Run frontend typecheck and lint
+
+fe-clean: ## Remove Next.js build artifacts
+	rm -rf $(FRONTEND_DIR)/.next $(FRONTEND_DIR)/out
 
 ##@ SQLC
 
