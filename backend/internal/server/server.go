@@ -13,7 +13,7 @@ import (
 func NewRouter(taskHandler *task.Handler, authHandler *auth.Handler, jwtSecret string) *gin.Engine {
 	r := gin.Default()
 
-	r.Use(middleware.CORS([]string{"https://localhost:3000"}))
+	r.Use(middleware.CORS([]string{"http://localhost:3000", "http://localhost:5173"}))
 
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
