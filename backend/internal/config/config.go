@@ -10,6 +10,7 @@ import (
 type Config struct {
 	Port        string
 	DatabaseURL string
+	JWTSecret   string
 }
 
 func Load() Config {
@@ -27,8 +28,14 @@ func Load() Config {
 		log.Fatal("DATABASE_URL is required")
 	}
 
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" {
+		log.Fatal("JWT_SECRET is required")
+	}
+
 	return Config{
 		Port:        port,
 		DatabaseURL: dbURL,
+		JWTSecret:   jwtSecret,
 	}
 }
