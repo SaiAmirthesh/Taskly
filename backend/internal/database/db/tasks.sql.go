@@ -13,12 +13,13 @@ import (
 )
 
 const createTask = `-- name: CreateTask :one
-insert into tasks(title,description,status,priority,due_date)
-values($1,$2,$3,$4,$5)
-returning id, title, description, status, priority, due_date, created_at, updated_at
+insert into tasks(user_id,title,description,status,priority,due_date)
+values($1,$2,$3,$4,$5,$6)
+returning id, title, description, status, priority, due_date, created_at, updated_at, user_id
 `
 
 type CreateTaskParams struct {
+	UserID      uuid.UUID
 	Title       string
 	Description string
 	Status      string
@@ -28,6 +29,7 @@ type CreateTaskParams struct {
 
 func (q *Queries) CreateTask(ctx context.Context, arg CreateTaskParams) (Task, error) {
 	row := q.db.QueryRow(ctx, createTask,
+		arg.UserID,
 		arg.Title,
 		arg.Description,
 		arg.Status,
@@ -44,27 +46,38 @@ func (q *Queries) CreateTask(ctx context.Context, arg CreateTaskParams) (Task, e
 		&i.DueDate,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UserID,
 	)
 	return i, err
 }
 
 const deleteTasks = `-- name: DeleteTasks :exec
 Delete from tasks
-where id = $1
+where id = $1 and user_id = $2
 `
 
-func (q *Queries) DeleteTasks(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteTasks, id)
+type DeleteTasksParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) DeleteTasks(ctx context.Context, arg DeleteTasksParams) error {
+	_, err := q.db.Exec(ctx, deleteTasks, arg.ID, arg.UserID)
 	return err
 }
 
 const getTaskById = `-- name: GetTaskById :one
-select id, title, description, status, priority, due_date, created_at, updated_at from tasks
-where id=$1
+select id, title, description, status, priority, due_date, created_at, updated_at, user_id from tasks
+where id=$1 and user_id=$2
 `
 
-func (q *Queries) GetTaskById(ctx context.Context, id uuid.UUID) (Task, error) {
-	row := q.db.QueryRow(ctx, getTaskById, id)
+type GetTaskByIdParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) GetTaskById(ctx context.Context, arg GetTaskByIdParams) (Task, error) {
+	row := q.db.QueryRow(ctx, getTaskById, arg.ID, arg.UserID)
 	var i Task
 	err := row.Scan(
 		&i.ID,
@@ -75,39 +88,43 @@ func (q *Queries) GetTaskById(ctx context.Context, id uuid.UUID) (Task, error) {
 		&i.DueDate,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UserID,
 	)
 	return i, err
 }
 
 const listTasks = `-- name: ListTasks :many
-SELECT id, title, description, status, priority, due_date, created_at, updated_at FROM tasks
+SELECT id, title, description, status, priority, due_date, created_at, updated_at, user_id FROM tasks
 WHERE
-    ($1::text = '' OR status = $1)
-    AND ($2::text = '' OR priority = $2)
-    AND ($3::text = '' OR title ILIKE '%' || $3 || '%' OR description ILIKE '%' || $3 || '%')
+    user_id = $1
+    AND ($2::text = '' OR status = $2)
+    AND ($3::text = '' OR priority = $3)
+    AND ($4::text = '' OR title ILIKE '%' || $4 || '%' OR description ILIKE '%' || $4 || '%')
 ORDER BY
-    CASE WHEN $4::text = 'due_date_asc'   THEN due_date END ASC NULLS LAST,
-    CASE WHEN $4::text = 'due_date_desc'  THEN due_date END DESC NULLS LAST,
-    CASE WHEN $4::text = 'created_at_asc' THEN created_at END ASC,
+    CASE WHEN $5::text = 'due_date_asc'   THEN due_date END ASC NULLS LAST,
+    CASE WHEN $5::text = 'due_date_desc'  THEN due_date END DESC NULLS LAST,
+    CASE WHEN $5::text = 'created_at_asc' THEN created_at END ASC,
     created_at DESC
-LIMIT $5 OFFSET $6
+LIMIT $6 OFFSET $7
 `
 
 type ListTasksParams struct {
-	Column1 string
+	UserID  uuid.UUID
 	Column2 string
 	Column3 string
 	Column4 string
+	Column5 string
 	Limit   int32
 	Offset  int32
 }
 
 func (q *Queries) ListTasks(ctx context.Context, arg ListTasksParams) ([]Task, error) {
 	rows, err := q.db.Query(ctx, listTasks,
-		arg.Column1,
+		arg.UserID,
 		arg.Column2,
 		arg.Column3,
 		arg.Column4,
+		arg.Column5,
 		arg.Limit,
 		arg.Offset,
 	)
@@ -127,6 +144,7 @@ func (q *Queries) ListTasks(ctx context.Context, arg ListTasksParams) ([]Task, e
 			&i.DueDate,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.UserID,
 		); err != nil {
 			return nil, err
 		}
@@ -140,18 +158,19 @@ func (q *Queries) ListTasks(ctx context.Context, arg ListTasksParams) ([]Task, e
 
 const updateTasks = `-- name: UpdateTasks :one
 Update tasks
-set title = $2,
-    description = $3,
-    status = $4,
-    priority = $5,
-    due_date = $6,
+set title = $3,
+    description = $4,
+    status = $5,
+    priority = $6,
+    due_date = $7,
     updated_at = NOW()
-where id = $1
-returning id, title, description, status, priority, due_date, created_at, updated_at
+where id = $1 and user_id = $2
+returning id, title, description, status, priority, due_date, created_at, updated_at, user_id
 `
 
 type UpdateTasksParams struct {
 	ID          uuid.UUID
+	UserID      uuid.UUID
 	Title       string
 	Description string
 	Status      string
@@ -162,6 +181,7 @@ type UpdateTasksParams struct {
 func (q *Queries) UpdateTasks(ctx context.Context, arg UpdateTasksParams) (Task, error) {
 	row := q.db.QueryRow(ctx, updateTasks,
 		arg.ID,
+		arg.UserID,
 		arg.Title,
 		arg.Description,
 		arg.Status,
@@ -178,25 +198,27 @@ func (q *Queries) UpdateTasks(ctx context.Context, arg UpdateTasksParams) (Task,
 		&i.DueDate,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UserID,
 	)
 	return i, err
 }
 
 const updateTasksStatus = `-- name: UpdateTasksStatus :one
 Update tasks
-set status = $2,
+set status = $3,
     updated_at = NOW()
-where id = $1
-returning id, title, description, status, priority, due_date, created_at, updated_at
+where id = $1 and user_id = $2
+returning id, title, description, status, priority, due_date, created_at, updated_at, user_id
 `
 
 type UpdateTasksStatusParams struct {
 	ID     uuid.UUID
+	UserID uuid.UUID
 	Status string
 }
 
 func (q *Queries) UpdateTasksStatus(ctx context.Context, arg UpdateTasksStatusParams) (Task, error) {
-	row := q.db.QueryRow(ctx, updateTasksStatus, arg.ID, arg.Status)
+	row := q.db.QueryRow(ctx, updateTasksStatus, arg.ID, arg.UserID, arg.Status)
 	var i Task
 	err := row.Scan(
 		&i.ID,
@@ -207,6 +229,7 @@ func (q *Queries) UpdateTasksStatus(ctx context.Context, arg UpdateTasksStatusPa
 		&i.DueDate,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UserID,
 	)
 	return i, err
 }

@@ -18,4 +18,13 @@ type Task struct {
 	DueDate     pgtype.Timestamptz
 	CreatedAt   pgtype.Timestamptz
 	UpdatedAt   pgtype.Timestamptz
+	UserID      uuid.UUID
+}
+
+type User struct {
+	ID           uuid.UUID
+	Name         string
+	Email        string
+	PasswordHash string
+	CreatedAt    pgtype.Timestamptz
 }
