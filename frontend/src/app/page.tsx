@@ -1,10 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
-import { getStoredToken } from "@/lib/api";
-
-const emptySubscribe = () => () => {};
+import { useEffect, useState } from "react";
+import { authApi } from "@/lib/api";
 
 const TRUSTED_LOGOS = [
   "LinearOps",
@@ -170,11 +168,20 @@ const CHART_BARS = [
 ];
 
 export default function LandingPage() {
-  const hasToken = useSyncExternalStore(
-    emptySubscribe,
-    () => Boolean(getStoredToken()),
-    () => false
-  );
+  const [hasToken, setHasToken] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    authApi
+      .me()
+      .then(() => {
+        if (active) setHasToken(true);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#0c0d0e] text-zinc-100">

@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
-import { authApi, saveAuthSession } from "@/lib/api";
+import { authApi } from "@/lib/api";
 
 interface AuthFormProps {
   mode: "login" | "register";
@@ -26,11 +26,12 @@ export function AuthForm({ mode }: AuthFormProps) {
     setError(null);
 
     try {
-      const res = isRegister
-        ? await authApi.register({ name: name.trim(), email: email.trim(), password })
-        : await authApi.login({ email: email.trim(), password });
+      if (isRegister) {
+        await authApi.register({ name: name.trim(), email: email.trim(), password });
+      } else {
+        await authApi.login({ email: email.trim(), password });
+      }
 
-      saveAuthSession(res);
       router.replace("/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed");

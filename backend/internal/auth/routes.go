@@ -7,6 +7,7 @@ func RegisterRoutes(rg *gin.RouterGroup, h *Handler, authMiddleware gin.HandlerF
 	{
 		authGroup.POST("/register", h.Register)
 		authGroup.POST("/login", h.Login)
+		authGroup.POST("/logout", h.Logout)
 		authGroup.GET("/me", authMiddleware, h.Me)
 	}
 }

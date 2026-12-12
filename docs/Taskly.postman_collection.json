@@ -5,20 +5,12 @@
   },
   "variable": [
     { "key": "base_url", "value": "http://localhost:8080" },
-    { "key": "token", "value": "" },
     { "key": "task_id", "value": "" }
   ],
-  "auth": {
-    "type": "bearer",
-    "bearer": [
-      { "key": "token", "value": "{{token}}", "type": "string" }
-    ]
-  },
   "item": [
     {
       "name": "Health",
       "request": {
-        "auth": { "type": "noauth" },
         "method": "GET",
         "url": "{{base_url}}/health"
       }
@@ -28,22 +20,7 @@
       "item": [
         {
           "name": "Register",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "if (pm.response.code === 201) {",
-                  "  const res = pm.response.json();",
-                  "  pm.collectionVariables.set(\"token\", res.token);",
-                  "}"
-                ]
-              }
-            }
-          ],
           "request": {
-            "auth": { "type": "noauth" },
             "method": "POST",
             "header": [
               { "key": "Content-Type", "value": "application/json" }
@@ -57,22 +34,7 @@
         },
         {
           "name": "Login",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "if (pm.response.code === 200) {",
-                  "  const res = pm.response.json();",
-                  "  pm.collectionVariables.set(\"token\", res.token);",
-                  "}"
-                ]
-              }
-            }
-          ],
           "request": {
-            "auth": { "type": "noauth" },
             "method": "POST",
             "header": [
               { "key": "Content-Type", "value": "application/json" }
@@ -82,6 +44,13 @@
               "raw": "{\n  \"email\": \"sai@example.com\",\n  \"password\": \"password123\"\n}"
             },
             "url": "{{base_url}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/auth/logout"
           }
         },
         {
@@ -119,7 +88,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Build auth API\",\n  \"description\": \"Wire JWT middleware\",\n  \"priority\": \"HIGH\",\n  \"due_date\": \"2026-12-20T18:00:00Z\"\n}"
+              "raw": "{\n  \"title\": \"Build auth API\",\n  \"description\": \"Wire JWT cookie middleware\",\n  \"priority\": \"HIGH\",\n  \"due_date\": \"2026-12-20T18:00:00Z\"\n}"
             },
             "url": "{{base_url}}/api/v1/tasks"
           }

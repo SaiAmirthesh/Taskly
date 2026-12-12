@@ -3,9 +3,16 @@ package auth
 import (
 	"errors"
 	"net/http"
+	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+)
+
+const (
+	AuthCookieName = "taskly_token"
+	authCookieTTL  = int((24 * time.Hour) / time.Second)
 )
 
 type Handler struct {
@@ -14,6 +21,22 @@ type Handler struct {
 
 func NewHandler(service Service) *Handler {
 	return &Handler{service: service}
+}
+
+func isSecureRequest(c *gin.Context) bool {
+	return c.Request.TLS != nil || strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https")
+}
+
+func setAuthCookie(c *gin.Context, token string, maxAge int) {
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name:     AuthCookieName,
+		Value:    token,
+		Path:     "/",
+		MaxAge:   maxAge,
+		HttpOnly: true,
+		Secure:   isSecureRequest(c),
+		SameSite: http.SameSiteLaxMode,
+	})
 }
 
 func (h *Handler) Register(c *gin.Context) {
@@ -38,6 +61,8 @@ func (h *Handler) Register(c *gin.Context) {
 		})
 		return
 	}
+
+	setAuthCookie(c, res.Token, authCookieTTL)
 	c.JSON(http.StatusCreated, res)
 }
 
@@ -62,7 +87,13 @@ func (h *Handler) Login(c *gin.Context) {
 		return
 	}
 
+	setAuthCookie(c, res.Token, authCookieTTL)
 	c.JSON(http.StatusOK, res)
+}
+
+func (h *Handler) Logout(c *gin.Context) {
+	setAuthCookie(c, "", -1)
+	c.JSON(http.StatusOK, gin.H{"message": "logged out"})
 }
 
 func (h *Handler) Me(c *gin.Context) {

@@ -11,9 +11,6 @@ import type {
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") || "http://localhost:8080";
 
-const TOKEN_KEY = "taskly_token";
-const USER_KEY = "taskly_user";
-
 export class ApiError extends Error {
   status: number;
 
@@ -23,47 +20,16 @@ export class ApiError extends Error {
   }
 }
 
-export function getStoredToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem(TOKEN_KEY);
-}
-
-export function getStoredUser(): User | null {
-  if (typeof window === "undefined") return null;
-  const raw = localStorage.getItem(USER_KEY);
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as User;
-  } catch {
-    return null;
-  }
-}
-
-export function saveAuthSession(auth: AuthResponse): void {
-  if (typeof window === "undefined") return;
-  localStorage.setItem(TOKEN_KEY, auth.token);
-  localStorage.setItem(USER_KEY, JSON.stringify(auth.user));
-}
-
-export function clearAuthSession(): void {
-  if (typeof window === "undefined") return;
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(USER_KEY);
-}
-
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = getStoredToken();
   const headers = new Headers(init.headers);
 
   if (!headers.has("Content-Type") && init.body) {
     headers.set("Content-Type", "application/json");
   }
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
 
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
+    credentials: "include",
     headers,
   });
 
@@ -82,9 +48,6 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 
   if (!res.ok) {
-    if (res.status === 401 && !path.startsWith("/api/v1/auth/login") && !path.startsWith("/api/v1/auth/register")) {
-      clearAuthSession();
-    }
     const errMsg =
       typeof data === "object" && data !== null && "error" in data
         ? String((data as { error: unknown }).error)
@@ -106,6 +69,11 @@ export const authApi = {
     return request<AuthResponse>("/api/v1/auth/login", {
       method: "POST",
       body: JSON.stringify(payload),
+    });
+  },
+  logout() {
+    return request<{ message: string }>("/api/v1/auth/logout", {
+      method: "POST",
     });
   },
   me() {

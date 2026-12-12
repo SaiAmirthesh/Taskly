@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -31,11 +32,20 @@ func (m *mockAuthService) GetProfile(ctx context.Context, userID uuid.UUID) (Use
 	return m.getProfileFn(ctx, userID)
 }
 
+func findCookie(cookies []*http.Cookie, name string) *http.Cookie {
+	for _, c := range cookies {
+		if c.Name == name {
+			return c
+		}
+	}
+	return nil
+}
+
 func TestHandler_Register(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	userID := uuid.New()
 
-	t.Run("returns 201 on valid registration", func(t *testing.T) {
+	t.Run("returns 201 and sets HttpOnly SameSite=Lax cookie without exposing token in body", func(t *testing.T) {
 		h := NewHandler(&mockAuthService{
 			registerFn: func(ctx context.Context, req RegisterRequest) (AuthResponse, error) {
 				return AuthResponse{
@@ -55,6 +65,17 @@ func TestHandler_Register(t *testing.T) {
 
 		if w.Code != http.StatusCreated {
 			t.Fatalf("expected 201, got %d (%s)", w.Code, w.Body.String())
+		}
+		if strings.Contains(w.Body.String(), "jwt-token") {
+			t.Errorf("expected token not to be serialized in JSON body: %s", w.Body.String())
+		}
+
+		cookie := findCookie(w.Result().Cookies(), AuthCookieName)
+		if cookie == nil {
+			t.Fatalf("expected %s cookie to be set", AuthCookieName)
+		}
+		if cookie.Value != "jwt-token" || !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode {
+			t.Errorf("unexpected cookie attributes: %+v", cookie)
 		}
 	})
 
@@ -107,7 +128,7 @@ func TestHandler_Register(t *testing.T) {
 func TestHandler_Login(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
-	t.Run("returns 200 on valid credentials", func(t *testing.T) {
+	t.Run("returns 200 and sets HttpOnly SameSite=Lax cookie on valid credentials", func(t *testing.T) {
 		h := NewHandler(&mockAuthService{
 			loginFn: func(ctx context.Context, req LoginRequest) (AuthResponse, error) {
 				return AuthResponse{Token: "jwt-token", User: UserResponse{Email: req.Email}}, nil
@@ -124,6 +145,17 @@ func TestHandler_Login(t *testing.T) {
 
 		if w.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d", w.Code)
+		}
+		if strings.Contains(w.Body.String(), "jwt-token") {
+			t.Errorf("expected token not to be serialized in JSON body: %s", w.Body.String())
+		}
+
+		cookie := findCookie(w.Result().Cookies(), AuthCookieName)
+		if cookie == nil {
+			t.Fatalf("expected %s cookie to be set", AuthCookieName)
+		}
+		if cookie.Value != "jwt-token" || !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode {
+			t.Errorf("unexpected cookie attributes: %+v", cookie)
 		}
 	})
 
@@ -146,6 +178,30 @@ func TestHandler_Login(t *testing.T) {
 			t.Fatalf("expected 401, got %d", w.Code)
 		}
 	})
+}
+
+func TestHandler_Logout(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	h := NewHandler(&mockAuthService{})
+
+	r := gin.New()
+	r.POST("/logout", h.Logout)
+
+	req := httptest.NewRequest(http.MethodPost, "/logout", nil)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", w.Code)
+	}
+
+	cookie := findCookie(w.Result().Cookies(), AuthCookieName)
+	if cookie == nil {
+		t.Fatalf("expected %s cookie to be cleared", AuthCookieName)
+	}
+	if cookie.MaxAge >= 0 || !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode {
+		t.Errorf("expected expired HttpOnly SameSite=Lax cookie, got %+v", cookie)
+	}
 }
 
 func TestHandler_Me(t *testing.T) {

@@ -23,16 +23,15 @@ Base URL: `http://localhost:8080`
 ### Option A: Import the Collection (Fastest)
 1. Open Postman → click **Import** (top left).
 2. Select `docs/Taskly.postman_collection.json`.
-3. The collection already defines variables `base_url` (`http://localhost:8080`), `token`, and `task_id`, plus **Post-response** scripts that automatically save `token` (after Register/Login) and `task_id` (after Create Task).
+3. After **Register** or **Login**, the backend sets an `HttpOnly`, `SameSite=Lax` cookie (`taskly_token`). Postman's Cookie Jar automatically sends `taskly_token` on subsequent requests to `http://localhost:8080`.
+4. The collection defines `base_url` (`http://localhost:8080`) and `task_id` (auto-saved after **Create Task**).
 
 ### Option B: Manual Environment Variables
 Create a Postman Environment (e.g. `Taskly Local`) with:
 - `base_url` = `http://localhost:8080`
-- `token` = *(leave blank — populated after Register/Login)*
 - `task_id` = *(leave blank — populated after Create Task)*
 
-For all protected requests (`/api/v1/auth/me` and `/api/v1/tasks/*`):
-- Open the **Authorization** tab → Auth Type: **Bearer Token** → Token: `{{token}}`
+*(Protected routes read the `taskly_token` `HttpOnly` cookie automatically, and also accept `Authorization: Bearer <token>` if needed. Call `POST /api/v1/auth/logout` to clear the cookie.)*
 
 ---
 

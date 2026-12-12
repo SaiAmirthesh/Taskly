@@ -1,31 +1,44 @@
 package middleware
 
 import (
-	"Taskly/internal/auth"
-	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 	"net/http"
 	"strings"
+
+	"Taskly/internal/auth"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 const UserIDKey = "userID"
 
+func extractToken(c *gin.Context) string {
+	if cookieToken, err := c.Cookie(auth.AuthCookieName); err == nil && cookieToken != "" {
+		return cookieToken
+	}
+
+	header := c.GetHeader("Authorization")
+	if strings.HasPrefix(header, "Bearer ") {
+		return strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
+	}
+
+	return ""
+}
+
 func AuthRequired(jwtSecret string) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		header := c.GetHeader("Authorization")
-
-		if header == "" || !strings.HasPrefix(header, "Bearer ") {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "missing or invalid authorization header"})
+		tokenString := extractToken(c)
+		if tokenString == "" {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "missing or invalid authentication token"})
 			return
 		}
 
-		tokenString := strings.TrimPrefix(header, "Bearer ")
 		userID, err := auth.ValidateTokens(tokenString, jwtSecret)
-
 		if err != nil {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired token"})
 			return
 		}
+
 		c.Set(UserIDKey, userID)
 		c.Next()
 	}

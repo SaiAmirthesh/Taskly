@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DragEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { CreateTaskModal } from "@/components/CreateTaskModal";
-import { clearAuthSession, getStoredUser, tasksApi } from "@/lib/api";
+import { authApi, tasksApi } from "@/lib/api";
 import type { Task, TaskPriority, TaskStatus, User } from "@/types/task";
 
 interface ColumnConfig {
@@ -63,8 +63,7 @@ export function KanbanBoard({ user }: { user: User | null }) {
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
   const [dragOverCol, setDragOverCol] = useState<TaskStatus | null>(null);
 
-  const displayUser = user ?? getStoredUser();
-  const ownerName = displayUser?.name || "You";
+  const ownerName = user?.name || "You";
   const ownerInitials = getInitials(ownerName);
 
   const loadTasks = useCallback(async () => {
@@ -150,9 +149,12 @@ export function KanbanBoard({ user }: { user: User | null }) {
     }
   }
 
-  function handleLogout() {
-    clearAuthSession();
-    router.replace("/login");
+  async function handleLogout() {
+    try {
+      await authApi.logout();
+    } finally {
+      router.replace("/login");
+    }
   }
 
   return (

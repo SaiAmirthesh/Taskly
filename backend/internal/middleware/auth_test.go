@@ -33,18 +33,24 @@ func TestAuthRequired(t *testing.T) {
 
 	cases := []struct {
 		name       string
+		cookieVal  string
 		authHeader string
 		wantStatus int
 	}{
-		{name: "missing header", authHeader: "", wantStatus: http.StatusUnauthorized},
+		{name: "missing auth", wantStatus: http.StatusUnauthorized},
 		{name: "non-bearer scheme", authHeader: "Basic abc123", wantStatus: http.StatusUnauthorized},
-		{name: "invalid jwt", authHeader: "Bearer invalid.jwt.token", wantStatus: http.StatusUnauthorized},
-		{name: "valid bearer jwt", authHeader: "Bearer " + validToken, wantStatus: http.StatusOK},
+		{name: "invalid jwt header", authHeader: "Bearer invalid.jwt.token", wantStatus: http.StatusUnauthorized},
+		{name: "invalid jwt cookie", cookieVal: "invalid.jwt.token", wantStatus: http.StatusUnauthorized},
+		{name: "valid HttpOnly cookie", cookieVal: validToken, wantStatus: http.StatusOK},
+		{name: "valid bearer header fallback", authHeader: "Bearer " + validToken, wantStatus: http.StatusOK},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/protected", nil)
+			if tc.cookieVal != "" {
+				req.AddCookie(&http.Cookie{Name: auth.AuthCookieName, Value: tc.cookieVal})
+			}
 			if tc.authHeader != "" {
 				req.Header.Set("Authorization", tc.authHeader)
 			}
